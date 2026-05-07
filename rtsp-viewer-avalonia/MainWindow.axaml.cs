@@ -29,6 +29,8 @@ namespace rtsp_viewer_avalonia
         int currentCell = 0;
         List<int> skipCellIndex = [];
 
+        private bool _camsInitialized = false;
+
         class VideoViewLocal
         {
             public VideoView videoView;
@@ -82,7 +84,13 @@ namespace rtsp_viewer_avalonia
 
         public void RefreshClicked(object sender, RoutedEventArgs args)
         {
-            //RefreshCameras();
+            if (!_camsInitialized)
+            {
+                RefreshCameras();
+                _camsInitialized = true;
+                return;
+            }
+
             //Problems disposing of object.
             for (int Index = 0; Index < vlc_list.Length; Index++)
             {
@@ -90,15 +98,12 @@ namespace rtsp_viewer_avalonia
             }
             try
             {
-                //error occurs here.
                 MainPanel.Children.Clear();
             }
             catch
             {
-                
+
             }
-            
-           //RefreshCameras();
         }
 
         public void OffClicked(object sender, RoutedEventArgs args)
@@ -162,15 +167,23 @@ namespace rtsp_viewer_avalonia
             }
 
             
-            Console.WriteLine("Start source refresh");
-            RefreshCameras();
+            if (ConfigLoader.AutoStart)
+            {
+                Console.WriteLine("Start source refresh");
+                RefreshCameras();
+                _camsInitialized = true;
+            }
+            else
+            {
+                Console.WriteLine("Autostart disabled - waiting for refresh.");
+            }
         }
 
       
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (MainPanel != null)
+            if (MainPanel != null && _camsInitialized)
             {
                 RestoreNormalGrid();
             }
@@ -195,8 +208,8 @@ namespace rtsp_viewer_avalonia
 
         public void RefreshCameras()
         {
-            //CameraOff();
-            //CamerasEnabled = true;
+            currentCell = 0;
+            skipCellIndex.Clear();
             MainPanel.Children.Clear();
             for (int Index = 0; Index < ConfigLoader.CameraSourceList.Count; Index++)
             {

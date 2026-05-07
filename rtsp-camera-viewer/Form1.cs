@@ -70,7 +70,6 @@ namespace rtsp_camera_viewer
             WPAI = new WindowsAPI(this);
             WPAI.StartMouseHook();
             tmrWatch.Enabled = true;
-            CamerasEnabled = true;
 
         }
 
@@ -81,8 +80,12 @@ namespace rtsp_camera_viewer
 
             //Init objects.
             vlc_list = new VideoView[ConfigLoader.CameraSourceList.Count];
-            RefreshCameras();
-            VlcResize();
+
+            if (ConfigLoader.AutoStart)
+            {
+                RefreshCameras();
+                VlcResize();
+            }
 
             //Optional add ways to load camera feeds.
         }
@@ -102,23 +105,21 @@ namespace rtsp_camera_viewer
         {
             CameraInfo Camera = ConfigLoader.CameraSourceList[Index];
 
+            // Heavy VLC init can run on background thread.
             LibVLC _LibVLC = new LibVLC(Camera.GetVlcArgs().ToArray());
-            vlc_list[Index] = new VideoView();
-            vlc_list[Index].MediaPlayer = new MediaPlayer(_LibVLC);
-            vlc_list[Index].MediaPlayer.Media = new Media(_LibVLC, Camera.Address, FromType.FromLocation);
-            // Required for form click event to work.
-            // vlccontrol.Video.IsMouseInputEnabled = False
-            // vlccontrol.Video.IsKeyInputEnabled = False
+            MediaPlayer player = new MediaPlayer(_LibVLC);
+            player.Media = new Media(_LibVLC, Camera.Address, FromType.FromLocation);
 
-
+            // VideoView is a WinForms control — must be created and wired on the UI thread.
             Program.frm1.Invoke(new System.Windows.Forms.MethodInvoker(delegate
             {
+                vlc_list[Index] = new VideoView();
+                vlc_list[Index].MediaPlayer = player;
                 Controls.Add(vlc_list[Index]);
             }));
 
-            vlc_list[Index].MediaPlayer.Volume = 0;
-            vlc_list[Index].MediaPlayer.Play();
-
+            player.Volume = 0;
+            player.Play();
         }
 
 
@@ -284,9 +285,18 @@ namespace rtsp_camera_viewer
 
         }
 
-        private void btnRefresh_Click(object sender, EventArgs e)
+        private async void btnRefresh_Click(object sender, EventArgs e)
         {
-            RefreshCameras();
+            CameraOff();
+            CamerasEnabled = true;
+
+            await Task.Run(() =>
+            {
+                for (int Index = 0; Index < ConfigLoader.CameraSourceList.Count; Index++)
+                    RefreshCamera(Index);
+            });
+
+            VlcResize();
         }
 
         private void btnOff_Click(object sender, EventArgs e)
@@ -350,6 +360,7 @@ namespace rtsp_camera_viewer
 
         private void Form1_Resize(object sender, EventArgs e)
         {
+            if (!CamerasEnabled) return;
             VlcResize();
         }
 

@@ -16,6 +16,8 @@ namespace rtsp_camera_viewer_common
         public static int LocYStart = 35;
         public static bool buttonOverlay = false;
 
+        public static bool AutoStart = true;
+
         public static void LoadStreamList()
         {
             if (File.Exists(ConfigConstant.str_cf_file))
@@ -51,6 +53,10 @@ namespace rtsp_camera_viewer_common
                             LocYStart = 0;
                             buttonOverlay = true;
                         }
+                    }
+                    else if (cl.StartsWith(ConfigConstant.str_autostart))
+                    {
+                        AutoStart = GetValue(cl).Trim().ToLower() != "false";
                     }
                 }
 

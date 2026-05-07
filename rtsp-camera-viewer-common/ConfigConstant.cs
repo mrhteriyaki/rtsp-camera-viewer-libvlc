@@ -17,5 +17,7 @@ namespace rtsp_camera_viewer_common
         public static readonly string str_connstring = "conn";
         public static readonly string str_sqlquery = "query";
 
+        public static readonly string str_autostart = "autostart";
+
     }
 }

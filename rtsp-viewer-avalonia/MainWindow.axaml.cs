@@ -14,6 +14,7 @@ using System.Diagnostics;
 using Avalonia.Input;
 using Avalonia.Remote.Protocol.Input;
 using Avalonia;
+using Avalonia.Layout;
 using Avalonia.Media;
 using System.Runtime.InteropServices;
 using rtsp_camera_viewer_common;
@@ -232,8 +233,19 @@ namespace rtsp_viewer_avalonia
             Panel clickPanel = new Panel();
             clickPanel.PointerPressed += (sender, e) =>
             {
-                bool isRightClick = e.GetCurrentPoint(null).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
-                EnableFullScreen(vlc_list[Index], isRightClick ? 2.0f : 0.0f);
+                var currentPoint = e.GetCurrentPoint(sender as Panel);
+                bool isRightClick = currentPoint.Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
+                if (isRightClick)
+                {
+                    var panel = sender as Panel;
+                    double normX = currentPoint.Position.X / panel.Bounds.Width;
+                    double normY = currentPoint.Position.Y / panel.Bounds.Height;
+                    EnableFullScreenZoomed(vlc_list[Index], normX, normY);
+                }
+                else
+                {
+                    EnableFullScreen(vlc_list[Index]);
+                }
             };
 
             //set transparent background to allow mouse click trigger.
@@ -282,7 +294,7 @@ namespace rtsp_viewer_avalonia
 
         }
 
-        private void EnableFullScreen(VideoView vlc_control, float zoomScale = 0.0f)
+        private void EnableFullScreen(VideoView vlc_control)
         {
             if (ConfigLoader.FullScreenSize)
             {
@@ -306,10 +318,48 @@ namespace rtsp_viewer_avalonia
                 SetGridFullscreen(vlc_control);
 
                 vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
-                vlc_control.MediaPlayer.Scale = zoomScale;
 
                 ConfigLoader.FullScreenSize = true;
             }
+        }
+
+        private void EnableFullScreenZoomed(VideoView vlc_control, double normX, double normY)
+        {
+            if (ConfigLoader.FullScreenSize)
+            {
+                RestoreNormalGrid();
+                return;
+            }
+
+            foreach (VideoView Cam in vlc_list)
+            {
+                if (!ReferenceEquals(Cam, vlc_control))
+                {
+                    Cam.IsVisible = false;
+                    Cam.MediaPlayer.Volume = 0;
+                }
+            }
+            vlc_control.IsVisible = true;
+
+            SetGridFullscreen(vlc_control);
+
+            vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+
+            // Resize the VideoView to 2x the panel and offset it so the clicked
+            // point becomes the centre of the visible area. MainPanel clips the overflow.
+            double pw = MainPanel.Bounds.Width;
+            double ph = MainPanel.Bounds.Height;
+            double offsetX = Math.Clamp(pw / 2.0 - normX * pw * 2.0, -pw, 0);
+            double offsetY = Math.Clamp(ph / 2.0 - normY * ph * 2.0, -ph, 0);
+
+            vlc_control.HorizontalAlignment = HorizontalAlignment.Left;
+            vlc_control.VerticalAlignment   = VerticalAlignment.Top;
+            vlc_control.Width               = pw * 2.0;
+            vlc_control.Height              = ph * 2.0;
+            vlc_control.Margin              = new Thickness(offsetX, offsetY, 0, 0);
+            MainPanel.ClipToBounds          = true;
+
+            ConfigLoader.FullScreenSize = true;
         }
 
         void SetGridFullscreen(VideoView control)
@@ -342,7 +392,14 @@ namespace rtsp_viewer_avalonia
                 Cam.IsVisible = true;
                 Cam.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
                 Cam.MediaPlayer.Scale = 0;
+                // Reset any zoom layout overrides
+                Cam.HorizontalAlignment = HorizontalAlignment.Stretch;
+                Cam.VerticalAlignment   = VerticalAlignment.Stretch;
+                Cam.Width               = double.NaN;
+                Cam.Height              = double.NaN;
+                Cam.Margin              = new Thickness(0);
             }
+            MainPanel.ClipToBounds = false;
 
             for (int i = 0; i < MainPanel.RowDefinitions.Count; i++)
             {

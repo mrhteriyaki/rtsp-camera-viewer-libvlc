@@ -135,7 +135,6 @@ namespace rtsp_camera_viewer
             {
                 Cam.Visible = true;
                 Cam.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
-                Cam.MediaPlayer.Scale = 0;
                 Cam.BringToFront();
             }
             ConfigLoader.FullScreenSize = false; // Clear fullscreen property.
@@ -233,7 +232,7 @@ namespace rtsp_camera_viewer
 
         }
 
-        private void EnableFullScreen(VideoView vlc_control, float zoomScale = 0.0f)
+        private void EnableFullScreen(VideoView vlc_control)
         {
             foreach (VideoView Cam in vlc_list)
             {
@@ -247,7 +246,32 @@ namespace rtsp_camera_viewer
             vlc_control.Location = new Point(20, 50);
             vlc_control.Size = new Size(this.Width - 70, this.Height - 90);
             vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
-            vlc_control.MediaPlayer.Scale = zoomScale;
+            ConfigLoader.FullScreenSize = true;
+        }
+
+        private void EnableFullScreenZoomed(VideoView vlc_control, double normX, double normY)
+        {
+            foreach (VideoView Cam in vlc_list)
+            {
+                if (!ReferenceEquals(Cam, vlc_control))
+                {
+                    Cam.Visible = false;
+                    Cam.MediaPlayer.Volume = 0;
+                }
+            }
+            vlc_control.Visible = true;
+            vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+
+            // Resize the VideoView to 2x the fullscreen area and offset it so the
+            // clicked point becomes the centre of the visible area. The form clips overflow.
+            int fsW = this.Width - 70;
+            int fsH = this.Height - 90;
+            int offsetX = (int)Math.Clamp(fsW / 2.0 - normX * fsW * 2.0, -fsW, 0);
+            int offsetY = (int)Math.Clamp(fsH / 2.0 - normY * fsH * 2.0, -fsH, 0);
+
+            vlc_control.Location = new Point(20 + offsetX, 50 + offsetY);
+            vlc_control.Size     = new Size(fsW * 2, fsH * 2);
+
             ConfigLoader.FullScreenSize = true;
         }
 
@@ -353,7 +377,16 @@ namespace rtsp_camera_viewer
                         Rectangle VlcRec = new Rectangle(vlc_list[i].Location.X, vlc_list[i].Location.Y + ConfigLoader.LocYStart, vlc_list[i].Width, vlc_list[i].Height);
                         if (VlcRec.Contains(RelativePoint))
                         {
-                            EnableFullScreen(vlc_list[i], rightClick ? 2.0f : 0.0f);
+                            if (rightClick)
+                            {
+                                double normX = (double)(RelativePoint.X - vlc_list[i].Location.X) / vlc_list[i].Width;
+                                double normY = (double)(RelativePoint.Y - (vlc_list[i].Location.Y + ConfigLoader.LocYStart)) / vlc_list[i].Height;
+                                EnableFullScreenZoomed(vlc_list[i], normX, normY);
+                            }
+                            else
+                            {
+                                EnableFullScreen(vlc_list[i]);
+                            }
                         }
                     }
                 }

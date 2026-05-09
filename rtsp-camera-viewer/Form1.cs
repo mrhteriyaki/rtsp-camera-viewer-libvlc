@@ -135,6 +135,7 @@ namespace rtsp_camera_viewer
             {
                 Cam.Visible = true;
                 Cam.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+                Cam.MediaPlayer.Scale = 0;
                 Cam.BringToFront();
             }
             ConfigLoader.FullScreenSize = false; // Clear fullscreen property.
@@ -232,7 +233,7 @@ namespace rtsp_camera_viewer
 
         }
 
-        private void EnableFullScreen(VideoView vlc_control)
+        private void EnableFullScreen(VideoView vlc_control, float zoomScale = 0.0f)
         {
             foreach (VideoView Cam in vlc_list)
             {
@@ -246,6 +247,7 @@ namespace rtsp_camera_viewer
             vlc_control.Location = new Point(20, 50);
             vlc_control.Size = new Size(this.Width - 70, this.Height - 90);
             vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+            vlc_control.MediaPlayer.Scale = zoomScale;
             ConfigLoader.FullScreenSize = true;
         }
 
@@ -332,7 +334,7 @@ namespace rtsp_camera_viewer
         }
 
 
-        public void ClickCamera(Point RelativePoint)
+        public void ClickCamera(Point RelativePoint, bool rightClick = false)
         {
             if (CamerasEnabled)
             {
@@ -351,7 +353,7 @@ namespace rtsp_camera_viewer
                         Rectangle VlcRec = new Rectangle(vlc_list[i].Location.X, vlc_list[i].Location.Y + ConfigLoader.LocYStart, vlc_list[i].Width, vlc_list[i].Height);
                         if (VlcRec.Contains(RelativePoint))
                         {
-                            EnableFullScreen(vlc_list[i]);
+                            EnableFullScreen(vlc_list[i], rightClick ? 2.0f : 0.0f);
                         }
                     }
                 }

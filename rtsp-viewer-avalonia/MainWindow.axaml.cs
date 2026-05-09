@@ -232,7 +232,8 @@ namespace rtsp_viewer_avalonia
             Panel clickPanel = new Panel();
             clickPanel.PointerPressed += (sender, e) =>
             {
-                EnableFullScreen(vlc_list[Index]);
+                bool isRightClick = e.GetCurrentPoint(null).Properties.PointerUpdateKind == PointerUpdateKind.RightButtonPressed;
+                EnableFullScreen(vlc_list[Index], isRightClick ? 2.0f : 0.0f);
             };
 
             //set transparent background to allow mouse click trigger.
@@ -281,7 +282,7 @@ namespace rtsp_viewer_avalonia
 
         }
 
-        private void EnableFullScreen(VideoView vlc_control)
+        private void EnableFullScreen(VideoView vlc_control, float zoomScale = 0.0f)
         {
             if (ConfigLoader.FullScreenSize)
             {
@@ -298,16 +299,14 @@ namespace rtsp_viewer_avalonia
                     {
                         Cam.IsVisible = false;
                         Cam.MediaPlayer.Volume = 0;
-
                     }
                 }
                 vlc_control.IsVisible = true;
 
                 SetGridFullscreen(vlc_control);
 
-                //vlc_control.Location = new Point(20, 50);
-                //vlc_control.Size = new Size(this.Width - 70, this.Height - 90);
                 vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+                vlc_control.MediaPlayer.Scale = zoomScale;
 
                 ConfigLoader.FullScreenSize = true;
             }
@@ -342,6 +341,7 @@ namespace rtsp_viewer_avalonia
             {
                 Cam.IsVisible = true;
                 Cam.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+                Cam.MediaPlayer.Scale = 0;
             }
 
             for (int i = 0; i < MainPanel.RowDefinitions.Count; i++)

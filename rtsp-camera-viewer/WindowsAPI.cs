@@ -38,6 +38,7 @@ namespace rtsp_camera_viewer
         // Constants for mouse events
         private const int WH_MOUSE_LL = 14;
         private const int WM_LBUTTONDOWN = 0x201;
+        private const int WM_RBUTTONDOWN = 0x204;
 
         // Structure to hold information about the mouse event
         [StructLayout(LayoutKind.Sequential)]
@@ -60,20 +61,24 @@ namespace rtsp_camera_viewer
         // Mouse hook procedure
         private IntPtr MouseHookProc(int nCode, IntPtr wParam, IntPtr lParam)
         {
-            if (nCode >= 0 && wParam == new IntPtr(WM_LBUTTONDOWN))
+            if (nCode >= 0)
             {
-                // Left mouse button was clicked
-                MSLLHOOKSTRUCT mouseStruct = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-                var activeWindow = GetForegroundWindow();
-                var mPt = mouseStruct.pt;
-                if (GetWindowTitle(activeWindow) == localForm.Text)
+                bool isLeftClick = wParam == new IntPtr(WM_LBUTTONDOWN);
+                bool isRightClick = wParam == new IntPtr(WM_RBUTTONDOWN);
+
+                if (isLeftClick || isRightClick)
                 {
-                    Rectangle FrmRec = GetWindowPosition();
-                    if (FrmRec.Contains(mPt)) // Within form location.
+                    MSLLHOOKSTRUCT mouseStruct = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
+                    var activeWindow = GetForegroundWindow();
+                    var mPt = mouseStruct.pt;
+                    if (GetWindowTitle(activeWindow) == localForm.Text)
                     {
-                        // Mouse pointer location relative to Window.
-                        Point RelativePoint = new Point(mPt.X - FrmRec.X, mPt.Y - FrmRec.Y);
-                        localForm.ClickCamera(RelativePoint);                       
+                        Rectangle FrmRec = GetWindowPosition();
+                        if (FrmRec.Contains(mPt)) // Within form location.
+                        {
+                            Point RelativePoint = new Point(mPt.X - FrmRec.X, mPt.Y - FrmRec.Y);
+                            localForm.ClickCamera(RelativePoint, isRightClick);
+                        }
                     }
                 }
             }

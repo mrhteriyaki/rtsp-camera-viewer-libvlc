@@ -5,7 +5,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="viewer_settings.MainWindow"
         Title="Viewer Settings"
-		Width="500">
+		Width="500" SizeToContent="Height">
 	<StackPanel Margin="10" Spacing="12">
 		<TextBlock Text="Viewer Settings - Changes require a restart to apply." Grid.Column="0" VerticalAlignment="Center"/>
 
@@ -17,8 +17,8 @@
 		<CheckBox x:Name="chkOffsetButtons" Content="Buttons overlap image area (Winforms Only)" Margin="0,0,0,10" HorizontalAlignment="Left"/>
 
 		<Grid ColumnDefinitions="75,75">
-			<RadioButton x:Name="rbtLocal" GroupName="Sources" Content="Local" Grid.Column="0" Checked="Source_Changed"/>
-			<RadioButton x:Name="rbtSql" GroupName="Sources" Content="SQL" Grid.Column="1" Checked="Source_Changed"/>
+			<RadioButton x:Name="rbtLocal" GroupName="Sources" Content="Local" Grid.Column="0" IsCheckedChanged="Source_Changed"/>
+			<RadioButton x:Name="rbtSql" GroupName="Sources" Content="SQL" Grid.Column="1" IsCheckedChanged="Source_Changed"/>
 		</Grid>
 
 		<StackPanel x:Name="spSql">
@@ -34,7 +34,7 @@
 
 		<StackPanel x:Name="spLocalSources">
 			<TextBlock Text="Current sources:"/>
-			<ListBox Name="lbxStreams" Margin="10"></ListBox>
+			<ListBox Name="lbxStreams" Margin="10" MaxHeight="400"></ListBox>
 			<Button Content="Remove Selected" Click="OnRemovedClicked" />
 		</StackPanel>
 

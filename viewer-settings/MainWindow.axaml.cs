@@ -42,7 +42,6 @@ namespace viewer_settings
                     }
                 }
             }
-            UpdateHeight();
 
             if (string.IsNullOrWhiteSpace(txtMaxCols.Text))
             {
@@ -65,15 +64,6 @@ namespace viewer_settings
             spSql.IsVisible = !local;
             gridSources.IsVisible = local;
             spLocalSources.IsVisible = local;
-        }
-
-        void UpdateHeight()
-        {
-            Height = 300;
-            foreach (var lxs in lbxStreams.Items)
-            {
-                this.Height += 40;
-            }
         }
 
         void WriteConfig()
@@ -115,26 +105,24 @@ namespace viewer_settings
         {
             lbxStreams.Items.Add(txtSource.Text);
             WriteConfig();
-            UpdateHeight();
         }
 
         public void OnRemovedClicked(object sender, RoutedEventArgs args)
         {
             lbxStreams.Items.Remove(lbxStreams.SelectedItem);
-            UpdateHeight();
         }
 
         private void Source_Changed(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (sender is RadioButton radioButton)
+            if (sender is RadioButton { IsChecked: true } radioButton)
             {
-                string content = radioButton.Content.ToString();
-                if (content.Equals(rbtSql.Content))
+                string? content = radioButton.Content?.ToString();
+                if (Equals(content, rbtSql.Content))
                 {
                     SetSourceView(false);
                     localSource = false;
                 }
-                else if (content.Equals(rbtLocal.Content))
+                else if (Equals(content, rbtLocal.Content))
                 {
                     SetSourceView(true);
                     localSource = true;

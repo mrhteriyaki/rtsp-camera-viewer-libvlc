@@ -130,6 +130,8 @@ namespace rtsp_camera_viewer
                 return; // skip if not active
             }
 
+            ResetZoom();
+
             // Re-enable audio if swapping from fullscreen.
             foreach (VideoView Cam in vlc_list)
             {
@@ -249,30 +251,172 @@ namespace rtsp_camera_viewer
             ConfigLoader.FullScreenSize = true;
         }
 
-        private void EnableFullScreenZoomed(VideoView vlc_control, double normX, double normY)
+
+        private const double ZoomStep = 1.25; // Zoom change per wheel notch.
+        private const double ZoomMax = 10;
+        private const int WheelNotch = 120; // Windows WHEEL_DELTA.
+
+        private static readonly RectangleF WholeFrame = new RectangleF(0, 0, 1, 1);
+
+        private double ZoomLevel = 1;
+        private RectangleF ZoomView = WholeFrame; // Visible part of the frame, as fractions of its size.
+        private PointF ZoomFocus; // Spot on the frame being zoomed, as fractions of its size.
+        private Point ZoomCursor; // Cursor position ZoomFocus was taken from.
+        private int WheelRemainder = 0;
+
+        // Zoom towards/away from the spot under the cursor. ClientPoint is relative to the form's client area.
+        // Scrolling up over the grid opens that camera, scrolling down when fully zoomed out returns to the grid.
+        public void ScrollCamera(Point ClientPoint, int Delta)
         {
-            foreach (VideoView Cam in vlc_list)
+            if (!CamerasEnabled || !IsCameraArea(ClientPoint))
             {
-                if (!ReferenceEquals(Cam, vlc_control))
+                return;
+            }
+
+            // Touchpads and smooth wheels send partial notches.
+            if (Math.Sign(Delta) != Math.Sign(WheelRemainder))
+            {
+                WheelRemainder = 0;
+            }
+            WheelRemainder += Delta;
+            int Notches = WheelRemainder / WheelNotch;
+            WheelRemainder -= Notches * WheelNotch;
+            if (Notches == 0)
+            {
+                return;
+            }
+
+            VideoView Cam;
+            if (!ConfigLoader.FullScreenSize)
+            {
+                Cam = CameraAt(ClientPoint);
+                if (Notches < 0 || Cam == null)
                 {
-                    Cam.Visible = false;
-                    Cam.MediaPlayer.Volume = 0;
+                    return;
+                }
+                SetZoomFocus(Cam, ClientPoint);
+                EnableFullScreen(Cam);
+                return;
+            }
+
+            Cam = vlc_list.FirstOrDefault(c => c.Visible);
+            if (Cam == null)
+            {
+                return;
+            }
+            if (Notches < 0 && ZoomLevel == 1)
+            {
+                VlcResize();
+                return;
+            }
+            if (!TryGetVideoTrack(Cam, out VideoTrack Track))
+            {
+                return; // Video size not known yet.
+            }
+
+            // Hold the same spot until the mouse moves, the frame edges can stop it from sitting under the cursor.
+            if (Math.Abs(ClientPoint.X - ZoomCursor.X) > 3 || Math.Abs(ClientPoint.Y - ZoomCursor.Y) > 3)
+            {
+                SetZoomFocus(Cam, ClientPoint);
+            }
+
+            ZoomLevel = Math.Clamp(ZoomLevel * Math.Pow(ZoomStep, Notches), 1, ZoomMax);
+            if (ZoomLevel < 1.01)
+            {
+                ZoomLevel = 1; // Absorb rounding from stepping in and out.
+            }
+
+            // The black bars around the video are used up first as it grows.
+            SizeF Fitted = FitSize(FrameSize(Cam, Track), Cam.Size);
+            float ViewW = (float)Math.Min(1, Cam.Width / (Fitted.Width * ZoomLevel));
+            float ViewH = (float)Math.Min(1, Cam.Height / (Fitted.Height * ZoomLevel));
+            float DrawnW = (float)(Fitted.Width * ZoomLevel * ViewW);
+            float DrawnH = (float)(Fitted.Height * ZoomLevel * ViewH);
+            float CursorX = Math.Clamp((ClientPoint.X - Cam.Left - (Cam.Width - DrawnW) / 2) / DrawnW, 0, 1);
+            float CursorY = Math.Clamp((ClientPoint.Y - Cam.Top - (Cam.Height - DrawnH) / 2) / DrawnH, 0, 1);
+
+            ZoomView = new RectangleF(
+                Math.Clamp(ZoomFocus.X - CursorX * ViewW, 0, 1 - ViewW),
+                Math.Clamp(ZoomFocus.Y - CursorY * ViewH, 0, 1 - ViewH),
+                ViewW, ViewH);
+
+            if (ZoomLevel == 1)
+            {
+                Cam.MediaPlayer.CropGeometry = null;
+                return;
+            }
+
+            // Crop is given as left+top+right+bottom margins. VLC 3 misreads the WxH+X+Y form when X or Y is not 0.
+            // VLC scales the margins from the source size, even when the transform filter has rotated the frame.
+            int CropLeft = (int)(ZoomView.Left * Track.Width);
+            int CropTop = (int)(ZoomView.Top * Track.Height);
+            int CropRight = (int)((1 - ZoomView.Right) * Track.Width);
+            int CropBottom = (int)((1 - ZoomView.Bottom) * Track.Height);
+            Cam.MediaPlayer.CropGeometry = $"{CropLeft}+{CropTop}+{CropRight}+{CropBottom}";
+        }
+
+        private void ResetZoom()
+        {
+            if (ZoomLevel != 1)
+            {
+                foreach (VideoView Cam in vlc_list)
+                {
+                    Cam.MediaPlayer.CropGeometry = null;
                 }
             }
-            vlc_control.Visible = true;
-            vlc_control.MediaPlayer.Volume = ConfigLoader.AudioEnabled ? 100 : 0;
+            ZoomLevel = 1;
+            ZoomView = WholeFrame;
+        }
 
-            // Resize the VideoView to 2x the fullscreen area and offset it so the
-            // clicked point becomes the centre of the visible area. The form clips overflow.
-            int fsW = this.Width - 70;
-            int fsH = this.Height - 90;
-            int offsetX = (int)Math.Clamp(fsW / 2.0 - normX * fsW * 2.0, -fsW, 0);
-            int offsetY = (int)Math.Clamp(fsH / 2.0 - normY * fsH * 2.0, -fsH, 0);
+        // Record which spot on the frame is under the cursor.
+        private void SetZoomFocus(VideoView Cam, Point ClientPoint)
+        {
+            SizeF Drawn = Cam.Size;
+            if (TryGetVideoTrack(Cam, out VideoTrack Track))
+            {
+                SizeF Frame = FrameSize(Cam, Track);
+                Drawn = FitSize(new SizeF(Frame.Width * ZoomView.Width, Frame.Height * ZoomView.Height), Cam.Size);
+            }
+            float X = Math.Clamp((ClientPoint.X - Cam.Left - (Cam.Width - Drawn.Width) / 2) / Drawn.Width, 0, 1);
+            float Y = Math.Clamp((ClientPoint.Y - Cam.Top - (Cam.Height - Drawn.Height) / 2) / Drawn.Height, 0, 1);
+            ZoomFocus = new PointF(ZoomView.X + X * ZoomView.Width, ZoomView.Y + Y * ZoomView.Height);
+            ZoomCursor = ClientPoint;
+        }
 
-            vlc_control.Location = new Point(20 + offsetX, 50 + offsetY);
-            vlc_control.Size     = new Size(fsW * 2, fsH * 2);
+        private static bool TryGetVideoTrack(VideoView Cam, out VideoTrack Track)
+        {
+            using (Media media = Cam.MediaPlayer.Media)
+            {
+                foreach (MediaTrack t in media?.Tracks ?? Array.Empty<MediaTrack>())
+                {
+                    if (t.TrackType == TrackType.Video && t.Data.Video.Width > 0 && t.Data.Video.Height > 0)
+                    {
+                        Track = t.Data.Video;
+                        return true;
+                    }
+                }
+            }
+            Track = default;
+            return false;
+        }
 
-            ConfigLoader.FullScreenSize = true;
+        // Frame size as displayed, allowing for non-square pixels and rotation.
+        private SizeF FrameSize(VideoView Cam, VideoTrack Track)
+        {
+            float Width = Track.Width;
+            if (Track.SarNum > 0 && Track.SarDen > 0)
+            {
+                Width = Width * Track.SarNum / Track.SarDen;
+            }
+            bool Rotated = ConfigLoader.CameraSourceList[Array.IndexOf(vlc_list, Cam)].GetRotateBlock();
+            return Rotated ? new SizeF(Track.Height, Width) : new SizeF(Width, Track.Height);
+        }
+
+        // Largest size with the shape of Content that fits in Area, which is how VLC draws the video.
+        private static SizeF FitSize(SizeF Content, SizeF Area)
+        {
+            float Scale = Math.Min(Area.Width / Content.Width, Area.Height / Content.Height);
+            return new SizeF(Content.Width * Scale, Content.Height * Scale);
         }
 
 
@@ -358,39 +502,40 @@ namespace rtsp_camera_viewer
         }
 
 
-        public void ClickCamera(Point RelativePoint, bool rightClick = false)
+        // ClientPoint is relative to the form's client area, the same as the camera panel locations.
+        public void ClickCamera(Point ClientPoint)
         {
-            if (CamerasEnabled)
+            if (!CamerasEnabled || !IsCameraArea(ClientPoint))
             {
-                if (ConfigLoader.FullScreenSize)
-                {
-                    Rectangle CamPanelRec = new Rectangle(0, ConfigLoader.LocYStart, Width, Height); // 80 offset to exclude buttons.
-                    if (CamPanelRec.Contains(RelativePoint))
-                    {
-                        VlcResize();
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < vlc_list.Length; i++)
-                    {
-                        Rectangle VlcRec = new Rectangle(vlc_list[i].Location.X, vlc_list[i].Location.Y + ConfigLoader.LocYStart, vlc_list[i].Width, vlc_list[i].Height);
-                        if (VlcRec.Contains(RelativePoint))
-                        {
-                            if (rightClick)
-                            {
-                                double normX = (double)(RelativePoint.X - vlc_list[i].Location.X) / vlc_list[i].Width;
-                                double normY = (double)(RelativePoint.Y - (vlc_list[i].Location.Y + ConfigLoader.LocYStart)) / vlc_list[i].Height;
-                                EnableFullScreenZoomed(vlc_list[i], normX, normY);
-                            }
-                            else
-                            {
-                                EnableFullScreen(vlc_list[i]);
-                            }
-                        }
-                    }
-                }
+                return;
             }
+
+            if (ConfigLoader.FullScreenSize)
+            {
+                VlcResize();
+                return;
+            }
+
+            VideoView Cam = CameraAt(ClientPoint);
+            if (Cam != null)
+            {
+                EnableFullScreen(Cam);
+            }
+        }
+
+        // Inside the form and not on one of the buttons, which can overlap the cameras.
+        private bool IsCameraArea(Point ClientPoint)
+        {
+            if (vlc_list.Any(c => c == null || c.IsDisposed))
+            {
+                return false; // Cameras still loading.
+            }
+            return ClientRectangle.Contains(ClientPoint) && !(GetChildAtPoint(ClientPoint) is Button);
+        }
+
+        private VideoView CameraAt(Point ClientPoint)
+        {
+            return vlc_list.FirstOrDefault(c => c.Bounds.Contains(ClientPoint));
         }
 
         private void Form1_Resize(object sender, EventArgs e)

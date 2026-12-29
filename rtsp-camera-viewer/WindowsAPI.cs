@@ -38,7 +38,7 @@ namespace rtsp_camera_viewer
         // Constants for mouse events
         private const int WH_MOUSE_LL = 14;
         private const int WM_LBUTTONDOWN = 0x201;
-        private const int WM_RBUTTONDOWN = 0x204;
+        private const int WM_MOUSEWHEEL = 0x20A;
 
         // Structure to hold information about the mouse event
         [StructLayout(LayoutKind.Sequential)]
@@ -64,22 +64,28 @@ namespace rtsp_camera_viewer
             if (nCode >= 0)
             {
                 bool isLeftClick = wParam == new IntPtr(WM_LBUTTONDOWN);
-                bool isRightClick = wParam == new IntPtr(WM_RBUTTONDOWN);
+                bool isWheel = wParam == new IntPtr(WM_MOUSEWHEEL);
 
-                if (isLeftClick || isRightClick)
+                if ((isLeftClick || isWheel) && GetForegroundWindow() == localForm.Handle)
                 {
                     MSLLHOOKSTRUCT mouseStruct = (MSLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(MSLLHOOKSTRUCT));
-                    var activeWindow = GetForegroundWindow();
-                    var mPt = mouseStruct.pt;
-                    if (GetWindowTitle(activeWindow) == localForm.Text)
+                    int wheelDelta = (short)(mouseStruct.mouseData >> 16); // Signed high word.
+
+                    // The hook's own point ignores display scaling, Cursor.Position matches the form's coordinates.
+                    Point clientPoint = localForm.PointToClient(Cursor.Position);
+
+                    // Windows drops hooks that are slow to return, so handle it afterwards.
+                    localForm.BeginInvoke(new MethodInvoker(delegate
                     {
-                        Rectangle FrmRec = GetWindowPosition();
-                        if (FrmRec.Contains(mPt)) // Within form location.
+                        if (isWheel)
                         {
-                            Point RelativePoint = new Point(mPt.X - FrmRec.X, mPt.Y - FrmRec.Y);
-                            localForm.ClickCamera(RelativePoint, isRightClick);
+                            localForm.ScrollCamera(clientPoint, wheelDelta);
                         }
-                    }
+                        else
+                        {
+                            localForm.ClickCamera(clientPoint);
+                        }
+                    }));
                 }
             }
             return CallNextHookEx(mouseHookHandle, nCode, wParam, lParam);
@@ -129,67 +135,6 @@ namespace rtsp_camera_viewer
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
-
-        private string GetWindowTitle(IntPtr hWnd)
-        {
-            var title = new System.Text.StringBuilder(256);
-            if (GetWindowText(hWnd, title, title.Capacity) > 0)
-            {
-                return title.ToString();
-            }
-            return "";
-        }
-
-        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-        private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
-
-
-
-
-
-        // Import the necessary Windows API functions
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool GetWindowRect(IntPtr hWnd, ref RECT lpRect);
-
-        // Define the RECT structure to store the window coordinates
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
-        {
-            public int Left;
-            public int Top;
-            public int Right;
-            public int Bottom;
-        }
-
-        // Function to get the window position
-        private Rectangle GetWindowPosition(IntPtr hWnd)
-        {
-            var rect = default(RECT);
-            if (GetWindowRect(hWnd, ref rect))
-            {
-                return new Rectangle(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
-            }
-            else
-            {
-                return Rectangle.Empty;
-            }
-        }
-
-        // Example of how to use the GetWindowPosition function
-        public Rectangle GetWindowPosition()
-        {
-            // Replace 'YourWindowTitle' with the title of the window you want to get the position of
-            IntPtr windowHandle = FindWindow(null, localForm.Text);
-
-            if (windowHandle != IntPtr.Zero)
-            {
-                return GetWindowPosition(windowHandle);
-            }
-            else
-            {
-                throw new Exception("window position error");
-            }
-        }
 
         // Function to find a window by its title
         [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]

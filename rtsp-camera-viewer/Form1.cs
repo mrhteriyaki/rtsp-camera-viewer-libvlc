@@ -264,6 +264,11 @@ namespace rtsp_camera_viewer
         private Point ZoomCursor; // Cursor position ZoomFocus was taken from.
         private int WheelRemainder = 0;
 
+        private VideoView DragCam; // Camera being dragged, null when not dragging.
+        private VideoTrack DragTrack;
+        private Point DragCursor; // Cursor and view when the drag started.
+        private RectangleF DragView;
+
         // Zoom towards/away from the spot under the cursor. ClientPoint is relative to the form's client area.
         // Scrolling up over the grid opens that camera, scrolling down when fully zoomed out returns to the grid.
         public void ScrollCamera(Point ClientPoint, int Delta)
@@ -340,6 +345,63 @@ namespace rtsp_camera_viewer
                 Math.Clamp(ZoomFocus.Y - CursorY * ViewH, 0, 1 - ViewH),
                 ViewW, ViewH);
 
+            ApplyZoomView(Cam, Track);
+
+            if (DragCam != null)
+            {
+                StartDrag(ClientPoint); // Carry on dragging from the new zoom.
+            }
+        }
+
+        // Hold and drag to move around while zoomed in.
+        public void StartDrag(Point ClientPoint)
+        {
+            DragCam = null;
+            if (!CamerasEnabled || !ConfigLoader.FullScreenSize || ZoomLevel == 1 || !IsCameraArea(ClientPoint))
+            {
+                return;
+            }
+            VideoView Cam = vlc_list.FirstOrDefault(c => c.Visible);
+            if (Cam == null || !TryGetVideoTrack(Cam, out DragTrack))
+            {
+                return;
+            }
+            DragCam = Cam;
+            DragCursor = ClientPoint;
+            DragView = ZoomView;
+        }
+
+        public void MoveDrag(Point ClientPoint)
+        {
+            if (DragCam == null)
+            {
+                return;
+            }
+
+            // The whole frame at this zoom, in pixels. The view moves opposite to the mouse so the picture follows it.
+            SizeF Fitted = FitSize(FrameSize(DragCam, DragTrack), DragCam.Size);
+            float MovedX = (float)((ClientPoint.X - DragCursor.X) / (Fitted.Width * ZoomLevel));
+            float MovedY = (float)((ClientPoint.Y - DragCursor.Y) / (Fitted.Height * ZoomLevel));
+            RectangleF View = new RectangleF(
+                Math.Clamp(DragView.X - MovedX, 0, 1 - DragView.Width),
+                Math.Clamp(DragView.Y - MovedY, 0, 1 - DragView.Height),
+                DragView.Width, DragView.Height);
+            if (View == ZoomView)
+            {
+                return;
+            }
+            ZoomView = View;
+            ApplyZoomView(DragCam, DragTrack);
+            SetZoomFocus(DragCam, ClientPoint); // Scrolling next zooms on what is now under the cursor.
+        }
+
+        public void EndDrag()
+        {
+            DragCam = null;
+        }
+
+        private void ApplyZoomView(VideoView Cam, VideoTrack Track)
+        {
             if (ZoomLevel == 1)
             {
                 Cam.MediaPlayer.CropGeometry = null;
@@ -357,6 +419,7 @@ namespace rtsp_camera_viewer
 
         private void ResetZoom()
         {
+            EndDrag();
             if (ZoomLevel != 1)
             {
                 foreach (VideoView Cam in vlc_list)

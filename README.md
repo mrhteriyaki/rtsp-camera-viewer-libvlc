@@ -2,7 +2,7 @@
 
 The primary purpose of this is to be used as a camera viewer.  
 Displays multiple video streams in a grid with quick one click fullscreen access.  
-In the WinForms viewer, scroll up over a spot to open that camera and zoom in on it, scroll down to zoom out and return to the grid.  
+In the WinForms viewer, scroll up over a spot to open that camera and zoom in on it, scroll down to zoom out and return to the grid. Hold right click and drag to move around while zoomed in.  
 
 ## Features  
 - Uses VLC Library LibVLCSharp v3.  

@@ -23,4 +23,12 @@
     <ProjectReference Include="..\rtsp-camera-viewer-common\rtsp-camera-viewer-common.csproj" />
     <ProjectReference Include="..\viewer-settings\viewer-settings.csproj" />
   </ItemGroup>
+  <!-- Visual Studio builds referenced projects without the publish RuntimeIdentifier, so the
+       win-x64 viewer-settings.exe that publish needs is never produced (CS0006). Build it here. -->
+  <Target Name="BuildViewerSettingsForRuntime" BeforeTargets="ResolveProjectReferences"
+          Condition="'$(RuntimeIdentifier)' != '' And '$(NoBuild)' != 'true' And '$(DesignTimeBuild)' != 'true' And ('$(BuildingInsideVisualStudio)' == 'true' Or '$(BuildProjectReferences)' == 'false')">
+    <MSBuild Projects="..\viewer-settings\viewer-settings.csproj" Targets="Build"
+             Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained)"
+             RemoveProperties="TargetFramework;PublishProfile;PublishDir" />
+  </Target>
 </Project>

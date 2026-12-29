@@ -113,11 +113,11 @@ namespace rtsp_camera_viewer
                         }
                         else if (isLeftClick)
                         {
-                            localForm.StartDrag(clientPoint);
+                            localForm.LeftClickCamera(clientPoint);
                         }
                         else
                         {
-                            localForm.ClickCamera(clientPoint);
+                            localForm.RightClickCamera(clientPoint);
                         }
                     }));
                 }

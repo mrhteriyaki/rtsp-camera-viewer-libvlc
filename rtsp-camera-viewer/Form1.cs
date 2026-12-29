@@ -570,16 +570,17 @@ namespace rtsp_camera_viewer
 
 
         // ClientPoint is relative to the form's client area, the same as the camera panel locations.
-        public void ClickCamera(Point ClientPoint)
+        // Left click opens a camera from the grid, or starts a drag when one is already open.
+        public void LeftClickCamera(Point ClientPoint)
         {
-            if (!CamerasEnabled || !IsCameraArea(ClientPoint))
+            if (ConfigLoader.FullScreenSize)
             {
+                StartDrag(ClientPoint);
                 return;
             }
 
-            if (ConfigLoader.FullScreenSize)
+            if (!CamerasEnabled || !IsCameraArea(ClientPoint))
             {
-                VlcResize();
                 return;
             }
 
@@ -587,6 +588,15 @@ namespace rtsp_camera_viewer
             if (Cam != null)
             {
                 EnableFullScreen(Cam);
+            }
+        }
+
+        // Right click returns to the grid.
+        public void RightClickCamera(Point ClientPoint)
+        {
+            if (CamerasEnabled && ConfigLoader.FullScreenSize && IsCameraArea(ClientPoint))
+            {
+                VlcResize();
             }
         }
 

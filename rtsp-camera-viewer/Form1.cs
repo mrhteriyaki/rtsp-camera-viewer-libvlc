@@ -77,6 +77,10 @@ namespace rtsp_camera_viewer
         public void LoadVideoStreams()
         {
             ConfigLoader.LoadStreamList();
+            if (ConfigLoader.UsingCachedSources)
+            {
+                Text += " (SQL unavailable - using cached camera list)";
+            }
 
             //Init objects.
             vlc_list = new VideoView[ConfigLoader.CameraSourceList.Count];

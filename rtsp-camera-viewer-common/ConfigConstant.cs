@@ -18,6 +18,8 @@ namespace rtsp_camera_viewer_common
         public static readonly string str_sqlquery = "query";
 
         public static readonly string str_autostart = "autostart";
+        public static readonly string str_cachesources = "cachesources";
+        public static readonly string str_cache_file = "camera-cache.json";
 
     }
 }

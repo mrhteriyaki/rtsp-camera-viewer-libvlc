@@ -17,6 +17,8 @@ namespace rtsp_camera_viewer_common
         public static bool buttonOverlay = false;
 
         public static bool AutoStart = true;
+        public static bool CacheSources = true;
+        public static bool UsingCachedSources = false; //SQL failed, running from the last saved list.
 
         public static void LoadStreamList()
         {
@@ -58,17 +60,50 @@ namespace rtsp_camera_viewer_common
                     {
                         AutoStart = GetValue(cl).Trim().ToLower() != "false";
                     }
+                    else if (cl.StartsWith(ConfigConstant.str_cachesources))
+                    {
+                        CacheSources = GetValue(cl).Trim().ToLower() != "false";
+                    }
                 }
 
                 if (sqlusage)
                 {
-                    CameraSourceList = SQLFunctions.GetCameraList(sqlconn, sqlquery);
+                    LoadSqlSources(sqlconn, sqlquery);
                 }
             }
             else
             {
                 ConfigLoader.OpenSettingsApp();
             }
+        }
+
+        private static void LoadSqlSources(string sqlconn, string sqlquery)
+        {
+            UsingCachedSources = false;
+            if (!CacheSources)
+            {
+                SourceCache.Clear();
+                CameraSourceList = SQLFunctions.GetCameraList(sqlconn, sqlquery);
+                return;
+            }
+
+            try
+            {
+                CameraSourceList = SQLFunctions.GetCameraList(sqlconn, sqlquery);
+            }
+            catch (Exception ex)
+            {
+                List<CameraInfo>? cached = SourceCache.Load(sqlconn, sqlquery);
+                if (cached == null)
+                {
+                    throw;
+                }
+                SourceCache.TryLog("SQL camera list failed, using cached list: " + ex.Message);
+                CameraSourceList = cached;
+                UsingCachedSources = true;
+                return;
+            }
+            SourceCache.Save(sqlconn, sqlquery, CameraSourceList);
         }
 
         public static string GetValue(string raw)

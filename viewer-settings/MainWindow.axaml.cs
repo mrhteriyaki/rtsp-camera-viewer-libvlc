@@ -40,6 +40,10 @@ namespace viewer_settings
                     {
                         txtQuery.Text = ConfigLoader.GetValue(cLine);
                     }
+                    else if (cLine.StartsWith($"{ConfigConstant.str_cachesources}="))
+                    {
+                        chkCacheSources.IsChecked = ConfigLoader.GetValue(cLine).Trim().ToLower() != "false";
+                    }
                 }
             }
 
@@ -85,6 +89,10 @@ namespace viewer_settings
             if (chkOffsetButtons.IsChecked == true)
             {
                 sw.WriteLine($"{ConfigConstant.str_overlap}=1");
+            }
+            if (chkCacheSources.IsChecked == false)
+            {
+                sw.WriteLine($"{ConfigConstant.str_cachesources}=false");
             }
             if (txtMaxCols.Text != "3" && !string.IsNullOrEmpty(txtMaxCols.Text))
             {

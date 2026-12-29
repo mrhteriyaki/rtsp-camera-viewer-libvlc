@@ -140,6 +140,10 @@ namespace rtsp_viewer_avalonia
             Console.WriteLine("Getting source list.");
 
             ConfigLoader.LoadStreamList();
+            if (ConfigLoader.UsingCachedSources)
+            {
+                Title += " (SQL unavailable - using cached camera list)";
+            }
 
             Console.WriteLine("Setup vlc_list");
 

@@ -30,6 +30,7 @@
 				<TextBlock Text="SQL Query:" Grid.Column="0" VerticalAlignment="Center"/>
 				<TextBox x:Name="txtQuery" Grid.Column="1" />
 			</Grid>
+			<CheckBox x:Name="chkCacheSources" Content="Cache camera list, used if the database is offline" IsChecked="True" HorizontalAlignment="Left"/>
 		</StackPanel>
 
 		<StackPanel x:Name="spLocalSources">

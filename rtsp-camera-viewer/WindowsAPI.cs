@@ -39,8 +39,8 @@ namespace rtsp_camera_viewer
         private const int WH_MOUSE_LL = 14;
         private const int WM_MOUSEMOVE = 0x200;
         private const int WM_LBUTTONDOWN = 0x201;
+        private const int WM_LBUTTONUP = 0x202;
         private const int WM_RBUTTONDOWN = 0x204;
-        private const int WM_RBUTTONUP = 0x205;
         private const int WM_MOUSEWHEEL = 0x20A;
 
         // Structure to hold information about the mouse event
@@ -61,7 +61,7 @@ namespace rtsp_camera_viewer
         // Handle for the mouse hook
         private IntPtr mouseHookHandle;
 
-        private bool rightHeld = false;
+        private bool leftHeld = false;
         private bool movePending = false;
 
         // Mouse hook procedure
@@ -74,13 +74,13 @@ namespace rtsp_camera_viewer
 
                 bool isRightClick = wParam == new IntPtr(WM_RBUTTONDOWN);
 
-                if (wParam == new IntPtr(WM_RBUTTONUP) && rightHeld)
+                if (wParam == new IntPtr(WM_LBUTTONUP) && leftHeld)
                 {
                     // Released anywhere, even outside the form.
-                    rightHeld = false;
+                    leftHeld = false;
                     localForm.BeginInvoke(new MethodInvoker(localForm.EndDrag));
                 }
-                else if (wParam == new IntPtr(WM_MOUSEMOVE) && rightHeld && !movePending)
+                else if (wParam == new IntPtr(WM_MOUSEMOVE) && leftHeld && !movePending)
                 {
                     // The cursor has not moved yet at this point, so read it when handled. One queued move is enough.
                     movePending = true;
@@ -99,9 +99,9 @@ namespace rtsp_camera_viewer
                     // The hook's own point ignores display scaling, Cursor.Position matches the form's coordinates.
                     Point clientPoint = localForm.PointToClient(Cursor.Position);
 
-                    if (isRightClick)
+                    if (isLeftClick)
                     {
-                        rightHeld = true;
+                        leftHeld = true;
                     }
 
                     // Windows drops hooks that are slow to return, so handle it afterwards.
@@ -111,7 +111,7 @@ namespace rtsp_camera_viewer
                         {
                             localForm.ScrollCamera(clientPoint, wheelDelta);
                         }
-                        else if (isRightClick)
+                        else if (isLeftClick)
                         {
                             localForm.StartDrag(clientPoint);
                         }
